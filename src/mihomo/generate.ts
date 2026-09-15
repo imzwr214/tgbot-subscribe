@@ -6,6 +6,12 @@ type MihomoGroup = Record<string, unknown>;
 const NOTICE_FILTER = "(?i)(剩余|流量|到期|过期|套餐|官网|重置|traffic|expire|reset)";
 const EMBY_NO_CN_JP_FILTER = "(?i)(剩余|流量|到期|过期|套餐|官网|重置|traffic|expire|reset|中国大陆|中國大陸|大陆|大陸|内地|內地|北京|上海|广州|廣州|深圳|\\bCN\\b|Mainland|China(?!\\s*(Hong\\s*Kong|Taiwan|Macau|Macao))|🇯🇵|日本|东京|大阪|\\bJP\\b|Japan|Tokyo|Osaka)";
 const RULESET_PATH = "./ruleset/custom";
+const STASH_COMPAT_DNS: MihomoConfig = {
+  enable: true,
+  "default-nameserver": ["1.1.1.1", "8.8.8.8"],
+  nameserver: ["https://1.1.1.1/dns-query", "https://dns.google/dns-query"],
+  "proxy-server-nameserver": ["https://1.1.1.1/dns-query", "https://dns.google/dns-query"]
+};
 
 const CUSTOM_RULE_PROVIDERS: Record<string, MihomoConfig> = {
   SpeedtestInternational: {
@@ -93,6 +99,8 @@ export function generateMihomoSubscription(raw: string): string {
     throw new MihomoExportError("当前订阅没有可用的 Mihomo proxies 或 proxy-providers");
   }
 
+  // 节点服务器通常是域名；没有上游 DNS 时为 Stash 提供独立的双栈 DoH 解析，避免依赖手机网络的系统 DNS。
+  if (!isRecord(config.dns)) config.dns = STASH_COMPAT_DNS;
   config["rule-providers"] = CUSTOM_RULE_PROVIDERS;
   config["proxy-groups"] = buildProxyGroups();
   config.rules = CUSTOM_RULES;
