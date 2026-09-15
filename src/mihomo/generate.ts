@@ -6,6 +6,8 @@ type MihomoGroup = Record<string, unknown>;
 const NOTICE_FILTER = "(?i)(剩余|流量|到期|过期|套餐|官网|重置|traffic|expire|reset)";
 const EMBY_NO_CN_JP_FILTER = "(?i)(剩余|流量|到期|过期|套餐|官网|重置|traffic|expire|reset|中国大陆|中國大陸|大陆|大陸|内地|內地|北京|上海|广州|廣州|深圳|\\bCN\\b|Mainland|China(?!\\s*(Hong\\s*Kong|Taiwan|Macau|Macao))|🇯🇵|日本|东京|大阪|\\bJP\\b|Japan|Tokyo|Osaka)";
 const RULESET_PATH = "./ruleset/custom";
+const NOTICE_NAME_PATTERN = /(剩余|流量|到期|过期|套餐|官网|重置|traffic|expire|reset)/i;
+const EMBY_NO_CN_JP_PATTERN = /(剩余|流量|到期|过期|套餐|官网|重置|traffic|expire|reset|中国大陆|中國大陸|大陆|大陸|内地|內地|北京|上海|广州|廣州|深圳|\bCN\b|Mainland|China(?!\s*(Hong\s*Kong|Taiwan|Macau|Macao))|🇯🇵|日本|东京|大阪|\bJP\b|Japan|Tokyo|Osaka)/i;
 
 const CUSTOM_RULE_PROVIDERS: Record<string, MihomoConfig> = {
   SpeedtestInternational: {
@@ -94,7 +96,9 @@ export function generateMihomoSubscription(raw: string): string {
   }
 
   config["rule-providers"] = CUSTOM_RULE_PROVIDERS;
-  config["proxy-groups"] = buildProxyGroups();
+  config["proxy-groups"] = buildProxyGroups(
+    Object.keys(proxyProviders).length === 0 ? proxyNames.filter((name) => !NOTICE_NAME_PATTERN.test(name)) : undefined
+  );
   config.rules = CUSTOM_RULES;
 
   return `${stringify(config, { indent: 2, lineWidth: 0 }).trimEnd()}\n`;
@@ -212,22 +216,21 @@ function ensureUniqueProxyNames(proxies: MihomoConfig[]): void {
   }
 }
 
-function buildProxyGroups(): MihomoGroup[] {
+function buildProxyGroups(proxyNames?: string[]): MihomoGroup[] {
   return [
-    selectableGroup("✋ 手动选择 (MANUAL)", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Global.png"),
-    selectableGroup("🤖 AI 专属", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/AI.png"),
-    selectableGroup("📺 YouTube", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/YouTube.png"),
-    selectableGroup("🍿 Netflix", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Netflix.png"),
-    selectableGroup("🎧 Spotify", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Spotify.png"),
-    selectableGroup("🎵 Apple Music", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Apple_Music.png"),
-    selectableGroup("✈️ Telegram", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Telegram.png"),
-    selectableGroup("🎵 TikTok 专属", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/TikTok_1.png"),
-    selectableGroup("☁️ PikPak", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Cloud.png"),
-    selectableGroup("🎬 普通代理 Emby", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Emby.png"),
+    selectableGroup("✋ 手动选择 (MANUAL)", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Global.png", proxyNames),
+    selectableGroup("🤖 AI 专属", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/AI.png", proxyNames),
+    selectableGroup("📺 YouTube", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/YouTube.png", proxyNames),
+    selectableGroup("🍿 Netflix", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Netflix.png", proxyNames),
+    selectableGroup("🎧 Spotify", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Spotify.png", proxyNames),
+    selectableGroup("🎵 Apple Music", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Apple_Music.png", proxyNames),
+    selectableGroup("✈️ Telegram", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Telegram.png", proxyNames),
+    selectableGroup("🎵 TikTok 专属", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/TikTok_1.png", proxyNames),
+    selectableGroup("☁️ PikPak", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Cloud.png", proxyNames),
+    selectableGroup("🎬 普通代理 Emby", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Emby.png", proxyNames),
     {
-      ...selectableGroup("🎬 代理 Emby (禁日直)", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Emby.png"),
-      "exclude-filter": EMBY_NO_CN_JP_FILTER,
-      "exclude-type": "direct",
+      ...selectableGroup("🎬 代理 Emby (禁日直)", "https://github.com/Koolson/Qure/raw/master/IconSet/Color/Emby.png", proxyNames?.filter((name) => !EMBY_NO_CN_JP_PATTERN.test(name))),
+      ...(proxyNames ? {} : { "exclude-filter": EMBY_NO_CN_JP_FILTER, "exclude-type": "direct" }),
       "empty-fallback": "REJECT"
     },
     {
@@ -239,13 +242,12 @@ function buildProxyGroups(): MihomoGroup[] {
   ];
 }
 
-function selectableGroup(name: string, icon: string): MihomoGroup {
+function selectableGroup(name: string, icon: string, proxyNames?: string[]): MihomoGroup {
   return {
     name,
     type: "select",
     icon,
-    "include-all": true,
-    "exclude-filter": NOTICE_FILTER
+    ...(proxyNames ? { proxies: proxyNames } : { "include-all": true, "exclude-filter": NOTICE_FILTER })
   };
 }
 
