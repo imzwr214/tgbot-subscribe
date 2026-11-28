@@ -4,7 +4,6 @@ import {
   deleteMonitorData,
   isMonitorTargetEnabled,
   listEnabledMonitorTargets,
-  listEnabledMonitorUserIds,
   listMonitorSummaries,
   MonitorReportInput,
   MonitorSummary,
@@ -227,7 +226,7 @@ const KOIPY_SUBSCRIPTION_UA_MARKER = "Koipy-MiaoSpeed/";
 const AUTHORIZED_USERS_KEY = "authorized_users";
 const WEB_ADMIN_NAME = "imzwr";
 const PRIVATE_SUB_MENU_TEXT = "📦 我的订阅";
-const MONITOR_DAILY_REPORT_CRON = "0 1 * * *";
+const MONITOR_HISTORY_CLEANUP_CRON = "0 1 * * *";
 const PENDING_SAVED_SOURCE_UPDATE_TTL_SECONDS = 60 * 10;
 const NODE_SELECTION_TTL_SECONDS = 60 * 30;
 
@@ -331,13 +330,7 @@ export default {
   },
 
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
-    if (controller.cron !== MONITOR_DAILY_REPORT_CRON) return;
-
-    try {
-      await sendDailyMonitorReports(env);
-    } catch (error) {
-      console.error("daily monitor reports failed", safeError(error));
-    }
+    if (controller.cron !== MONITOR_HISTORY_CLEANUP_CRON) return;
 
     try {
       await cleanupMonitorHistory(env.MONITOR_DB);
@@ -1430,7 +1423,7 @@ async function sendMonitorList(env: Env, chatId: number, userId: number, page = 
   await sendMessage(env, chatId, formatMonitorListText(subscriptions, summaries, page), monitorListKeyboard(subscriptions, summaries, page));
 }
 
-async function sendMonitorReport(env: Env, chatId: number, userId: number, title = "📊 节点稳定性报告"): Promise<void> {
+async function sendMonitorReport(env: Env, chatId: number, userId: number): Promise<void> {
   const [subscriptions, summaries] = await Promise.all([
     getSavedSubscriptions(env, userId),
     listMonitorSummaries(env.MONITOR_DB, userId)
@@ -1443,7 +1436,7 @@ async function sendMonitorReport(env: Env, chatId: number, userId: number, title
   }
 
   const header = [
-    title,
+    "📊 节点稳定性报告",
     "检测点：海创 VPS｜每10分钟一次真实连通测试",
     `生成时间：${formatIsoDateTime(new Date().toISOString())}`
   ].join("\n");
@@ -1460,23 +1453,6 @@ async function sendMonitorReport(env: Env, chatId: number, userId: number, title
     }
   }
   await sendMessage(env, chatId, message, keyboard);
-}
-
-async function sendDailyMonitorReports(env: Env): Promise<void> {
-  const userIds = await listEnabledMonitorUserIds(env.MONITOR_DB);
-  for (const userKey of userIds) {
-    const userId = Number(userKey);
-    if (!Number.isSafeInteger(userId) || userId <= 0) {
-      console.error("invalid monitor report user id");
-      continue;
-    }
-
-    try {
-      await sendMonitorReport(env, userId, userId, "📅 每日节点健康报告");
-    } catch (error) {
-      console.error("daily monitor report failed", safeError(error));
-    }
-  }
 }
 
 async function showMonitorList(callback: TelegramCallbackQuery, userId: number, env: Env, page = 0): Promise<void> {
