@@ -608,6 +608,7 @@ async function internalMonitorReport(request: Request, env: Env): Promise<Respon
   const result = await recordMonitorReports(env.MONITOR_DB, probeId, reports);
   for (const alert of result.alerts) {
     try {
+      if (await env.SUB_KV.get(`user:${alert.userId}:monitor-alerts-paused`) === "1") continue;
       const subscriptions = await getSavedSubscriptions(env, Number(alert.userId));
       const item = subscriptions.find((entry) => entry.id === alert.subId);
       const name = item ? savedItemDisplayName(item) : "已删除的监测目标";
